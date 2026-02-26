@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# Step 1: Stop and remove the existing Portainer Agent container if it exists
+podman rm -f portainer_agent
+
+# Step 2: Remove the existing systemd user service file if it exists
+rm -f ~/.config/systemd/user/portainer_agent.service
+
+# Step 3: Reload systemd user daemon to clean up
+systemctl --user daemon-reload
+
+# Step 4: Run the new Portainer Agent container
+podman run -d \
+  --name portainer_agent \
+  --replace \
+  -p 9001:9001 \
+  -v /run/user/1000/podman/podman.sock:/var/run/docker.sock:Z \
+  docker.io/portainer/agent:latest
+
+# Step 5: Generate and install the systemd user service for persistence
+podman generate systemd --name portainer_agent --new > ~/.config/systemd/user/portainer_agent.service
+
+# Step 6: Reload systemd user daemon and enable/start the service
+systemctl --user daemon-reload
+systemctl --user enable --now portainer_agent.service
+
+# Step 7: Verify the container is running
+podman ps
+
+# Note: If the Podman socket isn't running, restart it with: systemctl --user restart podman-socket.service
+# Then in Portainer, reconnect using host.docker.internal:9001 as the agent address.
